@@ -1,0 +1,36 @@
+# ── Modèles YOLO (téléchargés automatiquement) ───────────────────────────────
+*.pt
+*.onnx
+*.engine
+*.tflite
+
+# ── Sorties générées ──────────────────────────────────────────────────────────
+outputs/
+runs/
+
+# ── Données (trop volumineuses pour Git) ──────────────────────────────────────
+data/videos/*.mp4
+data/videos/*.avi
+data/videos/*.mov
+data/dataset/
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+venv/
+.venv/
+env/
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
