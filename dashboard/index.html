@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TrafficVision — Dashboard</title>
+
+<!-- Chart.js pour les graphiques -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+<style>
+  /* ── Variables de thème ───────────────────────────────────────────── */
+  :root {
+    --bg-primary   : #0a0e1a;
+    --bg-card      : #111827;
+    --bg-card2     : #1a2235;
+    --accent-green : #00f5a0;
+    --accent-blue  : #00d4ff;
+    --accent-amber : #fbbf24;
+    --accent-red   : #ef4444;
+    --text-primary : #e2e8f0;
+    --text-muted   : #64748b;
+    --border       : #1e2d4a;
+    --car          : #00d4ff;
+    --bus          : #ff7849;
+    --truck        : #ef4444;
+    --motorcycle   : #a855f7;
+    --bicycle      : #22c55e;
+    --person       : #fbbf24;
+    --radius       : 12px;
+    --font-mono    : 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ──────────────────────────────────────────────────────── */
+  .header {
+    background: linear-gradient(135deg, #0a0e1a 0%, #111827 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(10px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+
+  .logo h1 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .logo span {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    display: block;
+    font-weight: 400;
+    -webkit-text-fill-color: var(--text-muted);
+  }
+
+  .status-badge {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border: 1px solid;
+    transition: all 0.3s;
+  }
+  .status-badge.offline { border-color: var(--text-muted); color: var(--text-muted); }
+  .status-badge.online  { border-color: var(--accent-green); color: var(--accent-green); background: rgba(0,245,160,0.05); }
+  .status-badge.running { border-color: var(--accent-blue); color: var(--accent-blue); background: rgba(0,212,255,0.05); animation: pulse-border 2s infinite; }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .running .dot { animation: blink 1s infinite; }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+  @keyframes pulse-border { 0%,100%{box-shadow:0 0 0 0 rgba(0,212,255,0.3)} 50%{box-shadow:0 0 0 8px rgba(0,212,255,0)} }
+
+  /* ── Layout principal ─────────────────────────────────────────────── */
+  .main {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 16px;
+    padding: 16px 24px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  /* ── Sidebar gauche ──────────────────────────────────────────────── */
+  .sidebar {
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ── Cartes ───────────────────────────────────────────────────────── */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+
+  .card-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title::before {
+    content: '';
+    display: inline-block;
+    width: 3px; height: 14px;
+    background: var(--accent-green);
+    border-radius: 2px;
+  }
+
+  /* ── Contrôles pipeline ───────────────────────────────────────────── */
+  .controls { display: flex; flex-direction: column; gap: 10px; }
+
+  .input-group { display: flex; flex-direction: column; gap: 4px; }
+  .input-label { font-size: 0.7rem; color: var(--text-muted); font-weight: 600; }
+
+  input[type=text], input[type=range], select {
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent-blue); }
+
+  .range-display { font-size: 0.75rem; color: var(--accent-blue); font-weight: 700; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 4px; }
+
+  .btn {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+  .btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
+  .btn:active { transform: translateY(0); }
+  .btn-start { background: var(--accent-green); color: #000; }
+  .btn-stop  { background: var(--accent-red); color: #fff; }
+  .btn-pause { background: var(--accent-amber); color: #000; }
+
+  /* ── Compteurs par classe ─────────────────────────────────────────── */
+  .class-counters { display: flex; flex-direction: column; gap: 8px; }
+
+  .class-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--bg-card2);
+    border-radius: 8px;
+    border: 1px solid transparent;
+    transition: border-color 0.3s;
+  }
+  .class-row:hover { border-color: var(--border); }
+
+  .class-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .class-name { flex: 1; font-size: 0.85rem; font-weight: 500; }
+
+  .class-bar-wrap { flex: 2; height: 4px; background: #1e2d4a; border-radius: 2px; overflow: hidden; }
+  .class-bar { height: 100%; border-radius: 2px; transition: width 0.5s ease; width: 0%; }
+
+  .class-count {
+    font-size: 1.1rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    min-width: 36px;
+    text-align: right;
+  }
+
+  /* ── Métriques système ─────────────────────────────────────────────── */
+  .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .metric-box {
+    background: var(--bg-card2);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .metric-value {
+    font-size: 1.6rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .metric-label { font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+  .metric-green { color: var(--accent-green); }
+  .metric-blue  { color: var(--accent-blue); }
+  .metric-amber { color: var(--accent-amber); }
+  .metric-white { color: var(--text-primary); }
+
+  /* ── Feed vidéo ───────────────────────────────────────────────────── */
+  .video-section { display: flex; flex-direction: column; gap: 16px; }
+
+  .video-container {
+    background: #000;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    position: relative;
+    aspect-ratio: 16/9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #videoFeed {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  .video-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: var(--text-muted);
+  }
+  .video-placeholder .icon { font-size: 3rem; }
+
+  .video-overlay {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    gap: 8px;
+  }
+  .overlay-badge {
+    background: rgba(0,0,0,0.7);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+  }
+  .badge-fps { color: var(--accent-green); }
+  .badge-frame { color: var(--accent-blue); }
+
+  /* ── Graphiques ───────────────────────────────────────────────────── */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .chart-wrap { position: relative; height: 200px; }
+
+  /* ── Événements récents ───────────────────────────────────────────── */
+  .events-list { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
+  .events-list::-webkit-scrollbar { width: 4px; }
+  .events-list::-webkit-scrollbar-track { background: var(--bg-card2); }
+  .events-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .event-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    background: var(--bg-card2);
+    border-radius: 6px;
+    font-size: 0.75rem;
+    animation: slide-in 0.3s ease;
+  }
+  @keyframes slide-in { from { opacity:0; transform:translateX(-10px) } to { opacity:1; transform:none } }
+
+  .event-class { font-weight: 700; min-width: 80px; }
+  .event-id { color: var(--text-muted); font-family: var(--font-mono); }
+  .event-dir { margin-left: auto; color: var(--text-muted); }
+  .event-speed { color: var(--accent-amber); font-weight: 600; }
+  .event-time { color: var(--text-muted); font-family: var(--font-mono); min-width: 45px; text-align: right; }
+
+  /* ── Total highlight ──────────────────────────────────────────────── */
+  .total-banner {
+    background: linear-gradient(135deg, rgba(0,245,160,0.1), rgba(0,212,255,0.1));
+    border: 1px solid rgba(0,245,160,0.3);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .total-number {
+    font-size: 3rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+  }
+  .total-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 2px; margin-top: 4px; }
+
+  /* ── Responsive ───────────────────────────────────────────────────── */
+  @media (max-width: 1100px) {
+    .main { grid-template-columns: 1fr; }
+    .sidebar { grid-row: auto; }
+    .charts-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────────────────────────────────── -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">🚦</div>
+    <div>
+      <h1>TrafficVision</h1>
+      <span>Détection & Comptage de Trafic en Temps Réel</span>
+    </div>
+  </div>
+  <div class="status-badge offline" id="statusBadge">
+    <div class="dot"></div>
+    <span id="statusText">Déconnecté</span>
+  </div>
+</header>
+
+<!-- ── MAIN LAYOUT ────────────────────────────────────────────────────────── -->
+<div class="main">
+
+  <!-- ── SIDEBAR ──────────────────────────────────────────────────────────── -->
+  <aside class="sidebar">
+
+    <!-- Contrôles pipeline -->
+    <div class="card">
+      <div class="card-title">Configuration</div>
+      <div class="controls">
+        <div class="input-group">
+          <label class="input-label">Source Vidéo</label>
+          <input type="text" id="inputSource" value="data/videos/intersection.mp4"
+                 placeholder="chemin/vidéo.mp4 ou 0 (webcam)">
+        </div>
+        <div class="input-group">
+          <label class="input-label">Modèle YOLO</label>
+          <select id="inputModel">
+            <option value="yolo11n.pt">YOLOv11n (ultra rapide)</option>
+            <option value="yolo11s.pt">YOLOv11s (rapide)</option>
+            <option value="yolo11m.pt" selected>YOLOv11m (équilibré ★)</option>
+            <option value="yolo11l.pt">YOLOv11l (précis)</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Scène / Nom de session</label>
+          <input type="text" id="inputScene" value="intersection_nord">
+        </div>
+        <div class="input-group">
+          <label class="input-label">
+            Confiance :
+            <span class="range-display" id="confDisplay">0.40</span>
+          </label>
+          <input type="range" id="inputConf" min="0.1" max="0.9" step="0.05" value="0.40"
+                 oninput="document.getElementById('confDisplay').textContent=parseFloat(this.value).toFixed(2)">
+        </div>
+        <div class="input-group">
+          <label class="input-label">
+            Ligne de comptage :
+            <span class="range-display" id="lineDisplay">50%</span>
+          </label>
+          <input type="range" id="inputLine" min="0.1" max="0.9" step="0.05" value="0.5"
+                 oninput="document.getElementById('lineDisplay').textContent=Math.round(this.value*100)+'%'">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-start" onclick="startPipeline()">▶ START</button>
+          <button class="btn btn-pause" onclick="pausePipeline()">⏸ PAUSE</button>
+          <button class="btn btn-stop" onclick="stopPipeline()">■ STOP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Métriques -->
+    <div class="card">
+      <div class="card-title">Métriques Temps Réel</div>
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-value metric-green" id="metFps">0</div>
+          <div class="metric-label">FPS</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value metric-blue" id="metTracks">0</div>
+          <div class="metric-label">Tracks actifs</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value metric-amber" id="metElapsed">0s</div>
+          <div class="metric-label">Durée</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value metric-white" id="metFrame">0</div>
+          <div class="metric-label">Frame</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Total banner -->
+    <div class="total-banner">
+      <div class="total-number" id="totalCount">0</div>
+      <div class="total-label">Objets uniques comptés</div>
+    </div>
+
+    <!-- Compteurs par classe -->
+    <div class="card">
+      <div class="card-title">Comptage par Classe</div>
+      <div class="class-counters" id="classCounters">
+        <!-- Généré dynamiquement -->
+      </div>
+    </div>
+
+    <!-- Événements récents -->
+    <div class="card">
+      <div class="card-title">Événements Récents</div>
+      <div class="events-list" id="eventsList">
+        <div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:20px">
+          En attente de données...
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── CONTENU PRINCIPAL ─────────────────────────────────────────────────── -->
+  <div class="video-section">
+
+    <!-- Feed vidéo -->
+    <div class="card" style="padding:0; overflow:hidden;">
+      <div class="video-container">
+        <img id="videoFeed" style="display:none" alt="Flux vidéo">
+        <div class="video-placeholder" id="videoPlaceholder">
+          <div class="icon">📹</div>
+          <div style="font-size:0.9rem">Démarrer le pipeline pour afficher le flux</div>
+        </div>
+        <div class="video-overlay">
+          <div class="overlay-badge badge-fps" id="ovFps">-- FPS</div>
+          <div class="overlay-badge badge-frame" id="ovFrame">Frame: --</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Graphiques -->
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="card-title">Flux Temporel (par 30s)</div>
+        <div class="chart-wrap">
+          <canvas id="chartFlux"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">Répartition par Classe</div>
+        <div class="chart-wrap">
+          <canvas id="chartDoughnut"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+
+<script>
+// ── Configuration ──────────────────────────────────────────────────────────
+const API_URL = 'http://localhost:8000';
+const WS_URL  = 'ws://localhost:8000/ws/video';
+
+const CLASS_CONFIG = {
+  car        : { label: 'Voiture',  color: '#00d4ff', emoji: '🚗' },
+  bus        : { label: 'Bus',      color: '#ff7849', emoji: '🚌' },
+  truck      : { label: 'Camion',   color: '#ef4444', emoji: '🚚' },
+  motorcycle : { label: 'Moto',     color: '#a855f7', emoji: '🏍️' },
+  bicycle    : { label: 'Vélo',     color: '#22c55e', emoji: '🚲' },
+  person     : { label: 'Piéton',   color: '#fbbf24', emoji: '🚶' },
+};
+
+const CLASSES = Object.keys(CLASS_CONFIG);
+
+// ── État local ─────────────────────────────────────────────────────────────
+let ws = null;
+let isRunning = false;
+let isPaused  = false;
+
+// Données pour le graphique temporel
+const fluxData = {
+  labels : [],
+  datasets: CLASSES.map(cls => ({
+    label           : CLASS_CONFIG[cls].label,
+    data            : [],
+    borderColor     : CLASS_CONFIG[cls].color,
+    backgroundColor : CLASS_CONFIG[cls].color + '22',
+    tension         : 0.4,
+    fill            : true,
+    pointRadius     : 3,
+  }))
+};
+
+let prevCounts = {};
+let lastFluxTime = -30;
+
+// ── Initialisation des graphiques ──────────────────────────────────────────
+const ctxFlux = document.getElementById('chartFlux').getContext('2d');
+const chartFlux = new Chart(ctxFlux, {
+  type: 'line',
+  data: fluxData,
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 300 },
+    plugins: { legend: { labels: { color: '#94a3b8', font: { size: 10 } } } },
+    scales: {
+      x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1e2d4a' } },
+      y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1e2d4a' }, beginAtZero: true }
+    }
+  }
+});
+
+const ctxDoughnut = document.getElementById('chartDoughnut').getContext('2d');
+const chartDoughnut = new Chart(ctxDoughnut, {
+  type: 'doughnut',
+  data: {
+    labels: CLASSES.map(c => CLASS_CONFIG[c].label),
+    datasets: [{ data: CLASSES.map(() => 0), backgroundColor: CLASSES.map(c => CLASS_CONFIG[c].color + 'cc'), borderWidth: 0, hoverOffset: 8 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 12, padding: 10 } } },
+    animation: { duration: 500 }
+  }
+});
+
+// ── Générer les compteurs de classe dans la sidebar ─────────────────────────
+function initClassCounters() {
+  const container = document.getElementById('classCounters');
+  container.innerHTML = '';
+  CLASSES.forEach(cls => {
+    const cfg = CLASS_CONFIG[cls];
+    container.innerHTML += `
+      <div class="class-row">
+        <div class="class-dot" style="background:${cfg.color}"></div>
+        <span class="class-name">${cfg.emoji} ${cfg.label}</span>
+        <div class="class-bar-wrap">
+          <div class="class-bar" id="bar_${cls}" style="background:${cfg.color}"></div>
+        </div>
+        <span class="class-count" style="color:${cfg.color}" id="cnt_${cls}">0</span>
+      </div>`;
+  });
+}
+initClassCounters();
+
+// ── Mise à jour de l'affichage ──────────────────────────────────────────────
+function updateDisplay(stats) {
+  const counts = stats.counts || {};
+  const total  = stats.total_objects || 0;
+
+  // Métriques
+  document.getElementById('metFps').textContent    = stats.fps || 0;
+  document.getElementById('metTracks').textContent = stats.active_tracks || 0;
+  document.getElementById('metElapsed').textContent = (stats.elapsed_s || 0) + 's';
+  document.getElementById('metFrame').textContent  = stats.frame || 0;
+  document.getElementById('totalCount').textContent = total;
+  document.getElementById('ovFps').textContent     = (stats.fps || 0) + ' FPS';
+  document.getElementById('ovFrame').textContent   = 'Frame: ' + (stats.frame || 0);
+
+  // Compteurs par classe + barres
+  const maxCount = Math.max(1, ...CLASSES.map(c => counts[c] || 0));
+  CLASSES.forEach(cls => {
+    const count = counts[cls] || 0;
+    document.getElementById('cnt_' + cls).textContent = count;
+    document.getElementById('bar_' + cls).style.width = (count / maxCount * 100) + '%';
+  });
+
+  // Doughnut chart
+  chartDoughnut.data.datasets[0].data = CLASSES.map(c => counts[c] || 0);
+  chartDoughnut.update('none');
+
+  // Graphique de flux (toutes les 30 secondes)
+  const elapsed = stats.elapsed_s || 0;
+  if (elapsed - lastFluxTime >= 30 && elapsed > 0) {
+    const label = elapsed + 's';
+    fluxData.labels.push(label);
+    // Calculer le delta depuis le dernier intervalle
+    CLASSES.forEach((cls, i) => {
+      const current  = counts[cls] || 0;
+      const previous = prevCounts[cls] || 0;
+      fluxData.datasets[i].data.push(Math.max(0, current - previous));
+      prevCounts[cls] = current;
+    });
+    // Garder max 20 points sur le graphique
+    if (fluxData.labels.length > 20) {
+      fluxData.labels.shift();
+      fluxData.datasets.forEach(ds => ds.data.shift());
+    }
+    chartFlux.update();
+    lastFluxTime = elapsed;
+  }
+}
+
+// ── Affichage des événements récents ───────────────────────────────────────
+function addEvents(events) {
+  if (!events || events.length === 0) return;
+  const list = document.getElementById('eventsList');
+
+  events.slice(0, 3).forEach(evt => {
+    const cfg   = CLASS_CONFIG[evt.class] || { color: '#fff', label: evt.class, emoji: '•' };
+    const item  = document.createElement('div');
+    item.className = 'event-item';
+    item.innerHTML = `
+      <span class="event-class" style="color:${cfg.color}">${cfg.emoji} ${cfg.label}</span>
+      <span class="event-id">#${evt.track_id}</span>
+      <span class="event-speed">${evt.speed_kmh || 0} km/h</span>
+      <span class="event-dir">${evt.direction || '?'}</span>
+      <span class="event-time">${evt.time || 0}s</span>`;
+    list.insertBefore(item, list.firstChild);
+  });
+
+  // Limiter à 15 événements affichés
+  while (list.children.length > 15) list.removeChild(list.lastChild);
+}
+
+// ── WebSocket ──────────────────────────────────────────────────────────────
+function connectWebSocket() {
+  if (ws) { ws.close(); ws = null; }
+
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    console.log('[WS] Connecté');
+    setStatus('online', 'Connecté');
+  };
+
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+
+    if (data.type === 'frame' && data.image) {
+      const img = document.getElementById('videoFeed');
+      img.src = 'data:image/jpeg;base64,' + data.image;
+      if (img.style.display === 'none') {
+        img.style.display = 'block';
+        document.getElementById('videoPlaceholder').style.display = 'none';
+      }
+    }
+
+    if (data.stats) updateDisplay(data.stats);
+    if (data.events && data.events.length > 0) addEvents(data.events);
+
+    // Statut running
+    if (data.stats) {
+      setStatus(data.stats.running ? 'running' : 'online',
+                data.stats.running ? 'En cours...' : 'Connecté');
+    }
+  };
+
+  ws.onclose = () => {
+    console.log('[WS] Déconnecté');
+    setStatus('offline', 'Déconnecté');
+    // Reconnecter après 3s
+    setTimeout(connectWebSocket, 3000);
+  };
+
+  ws.onerror = (e) => {
+    console.error('[WS] Erreur:', e);
+    setStatus('offline', 'Erreur connexion');
+  };
+}
+
+function setStatus(state, text) {
+  const badge = document.getElementById('statusBadge');
+  badge.className = 'status-badge ' + state;
+  document.getElementById('statusText').textContent = text;
+}
+
+// ── Contrôles API ───────────────────────────────────────────────────────────
+async function startPipeline() {
+  const body = {
+    source  : document.getElementById('inputSource').value.trim(),
+    model   : document.getElementById('inputModel').value,
+    scene   : document.getElementById('inputScene').value.trim(),
+    conf    : parseFloat(document.getElementById('inputConf').value),
+    line_pos: parseFloat(document.getElementById('inputLine').value),
+  };
+
+  // Réinitialiser les graphiques
+  fluxData.labels = [];
+  fluxData.datasets.forEach(ds => ds.data = []);
+  chartFlux.update();
+  prevCounts = {};
+  lastFluxTime = -30;
+  document.getElementById('eventsList').innerHTML =
+    '<div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:10px">Démarrage...</div>';
+
+  try {
+    const res = await fetch(API_URL + '/api/start', {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setStatus('running', 'En cours...');
+      console.log('[API] Démarré:', data);
+    } else {
+      alert('Erreur : ' + (data.detail || 'inconnue'));
+    }
+  } catch(e) {
+    alert('Impossible de joindre l\'API FastAPI. Est-elle démarrée ?\n\nuvicorn api:app --port 8000');
+  }
+}
+
+async function stopPipeline() {
+  try {
+    await fetch(API_URL + '/api/stop', { method: 'POST' });
+    setStatus('online', 'Arrêté');
+    document.getElementById('videoFeed').style.display = 'none';
+    document.getElementById('videoPlaceholder').style.display = 'flex';
+  } catch(e) { console.error(e); }
+}
+
+async function pausePipeline() {
+  try {
+    const res = await fetch(API_URL + '/api/pause', { method: 'POST' });
+    const data = await res.json();
+    setStatus(data.status === 'paused' ? 'online' : 'running',
+              data.status === 'paused' ? 'En pause' : 'En cours...');
+  } catch(e) { console.error(e); }
+}
+
+// ── Démarrage ───────────────────────────────────────────────────────────────
+connectWebSocket();
+</script>
+
+</body>
+</html>

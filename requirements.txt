@@ -1,0 +1,42 @@
+# ============================================================
+# TrafficVision — Dépendances Python
+# Compatible Python 3.9+
+# ============================================================
+
+# --- Détection & Tracking ---
+ultralytics>=8.3.0          # YOLOv11 + ByteTrack intégré
+opencv-python>=4.8.0        # Traitement vidéo et annotations
+
+# --- Calcul numérique ---
+numpy>=1.24.0
+scipy>=1.11.0               # Kalman filter (utilisé en interne)
+
+# --- Backend API ---
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+websockets>=12.0
+python-multipart>=0.0.6     # Upload de fichiers
+
+# --- Visualisation ---
+matplotlib>=3.7.0
+seaborn>=0.12.0
+plotly>=5.18.0              # Graphiques interactifs
+
+# --- Utilitaires ---
+pandas>=2.0.0               # Manipulation CSV/stats
+Pillow>=10.0.0              # Traitement images
+pyyaml>=6.0                 # Lecture configs YAML
+python-dotenv>=1.0.0        # Variables d'environnement
+tqdm>=4.66.0                # Barres de progression
+loguru>=0.7.0               # Logging avancé
+
+# --- GPU (optionnel, décommenter si CUDA disponible) ---
+# torch>=2.1.0+cu118
+# torchvision>=0.16.0+cu118
+
+# Installation rapide :
+# pip install -r requirements.txt
+#
+# Pour GPU CUDA 11.8 :
+# pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118
+# pip install -r requirements.txt

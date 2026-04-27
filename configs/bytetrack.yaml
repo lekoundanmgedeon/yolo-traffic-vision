@@ -1,0 +1,27 @@
+# configs/bytetrack.yaml
+# ======================
+# Configuration de l'algorithme ByteTrack
+# Utilisé par Ultralytics : model.track(tracker="bytetrack.yaml")
+#
+# Paramètres clés :
+#   track_high_thresh : seuil de confiance pour les "bonnes" détections
+#   track_low_thresh  : seuil pour les détections "faibles" (re-association)
+#   track_buffer      : nombre de frames à conserver un objet "perdu"
+#   match_thresh      : seuil IoU pour l'association détection-track
+
+tracker_type: bytetrack
+
+# Seuils de détection
+track_high_thresh: 0.50   # Confiance min pour un nouveau track
+track_low_thresh : 0.10   # Confiance min pour re-associer un track perdu
+new_track_thresh : 0.60   # Confiance min pour créer un NOUVEAU track
+
+# Buffer de persistence (augmenter si occlusions longues)
+track_buffer: 30          # Frames à garder un objet disparu (1s à 30fps)
+
+# Association
+match_thresh: 0.80        # IoU min pour associer détection à un track existant
+
+# Filtre de Kalman (prédiction de position)
+# Ces paramètres contrôlent la "confiance" accordée aux prédictions vs mesures
+# (valeurs par défaut d'Ultralytics, généralement bonnes)
